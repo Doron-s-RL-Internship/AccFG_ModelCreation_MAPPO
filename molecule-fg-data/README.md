@@ -25,6 +25,7 @@ This is the location that the scripts are written to read from by default.
 - `molecule_lineage.py` — after stage 5: one row per molecule with its cid, SMILES, FGs, cluster(s) and model(s)
 - `error_distributions.py` — samples one ground-truth error per molecule per model
 - `plot_error_distributions.py` — plots every sampled error per model, coloured by FG cluster
+- `build_probe_set.py` — picks a fixed probe set of molecules and writes every model's error fingerprint on it
 - `patterns.py` — shared utilities for pattern generation/counting
 - `bernoulli_mixture_clustering.py` — actual overlapping Bernoulli-mixture clustering logic
 - `csv_outputs/` — all generated CSV outputs live here
@@ -304,6 +305,43 @@ The script first prints each model's in-domain and out-of-domain counts, and war
 python3 "molecule-fg-data/plot_error_distributions.py"
 ```
 
+## Stage 7: probe set and model fingerprints
+
+Script:
+
+- `build_probe_set.py`
+
+Why: a routing agent that sees a model only through single numbers (`avg_error_in`, parameters,
+coverage) can't tell *which* molecules a model it has never trained with is good at. A model's
+fingerprint is its error on each molecule of a small fixed probe set, which is what benchmarking a
+new model on a reference set gives. It describes the model in molecule space, so the agent can
+route a new model by molecule.
+
+What it does:
+
+- probes are clustered molecules on the train side of **both** held-out splits (`split_pattern` and `split_cluster`), so no probe is a test molecule (`--from-split`: `both` default, `pattern`, `cluster`, `none`)
+- `--size` probes (default 100) are spread over the primary clusters in proportion to their molecules (largest remainder); when `--size` is at least the number of clusters, every cluster gets at least one. At the default 3 % `MIN_EXCLUSIVE`, each model's own molecules get about 3 or more of 100 probes
+- inside a cluster, distinct FG patterns are drawn by molecule count (no two probes share a pattern, since one pattern's molecules have nearly the same errors), then one molecule per pattern; the same inputs and `--seed` give the same probes
+- the fingerprint is each model's `sampled_error` on every probe, for every model in the error table, so models added later get one by rerunning stages 6 and 7 (the probe set stays the same as long as the lineage table and `--seed` do)
+- `--noise` adds Gaussian measurement noise to each value (default 0); the fingerprint holds errors only, no domain flags or coverage
+- prints each model's mean error on the probes and on every train molecule, and how many probes are in its domain; warns when a model has fewer than `--min-in-domain` (default 3)
+
+Inputs:
+
+- `csv_outputs/molecule_lineage.parquet` or `.csv` (from `molecule_lineage.py`)
+- `csv_outputs/molecule_model_error_table.csv` (stage 6, streamed)
+
+Outputs:
+
+- `csv_outputs/probe_set.csv` — `probe_id` (`p000`, `p001`, ...), `cid`, `pattern_index`, `primary_cluster`, `smiles`
+- `csv_outputs/model_probe_fingerprint.csv` — `model_name`, then one column per `probe_id`
+- `csv_outputs/probe_set_summary.csv` — per model: `probe_mean_error`, `train_mean_error`, `probes_in_domain`, `probes`
+
+```bash
+python3 "molecule-fg-data/build_probe_set.py"                      # 100 probes, seed 0
+python3 "molecule-fg-data/build_probe_set.py" --size 200 --seed 1
+```
+
 ## The model rule file
 
 The model rules live in:
@@ -348,6 +386,8 @@ python3 "molecule-fg-data/label_clusters.py"
 python3 "molecule-fg-data/assign_clusters_to_models.py"
 python3 "molecule-fg-data/error_distributions.py"
 python3 "molecule-fg-data/plot_error_distributions.py"
+python3 "molecule-fg-data/molecule_lineage.py"
+python3 "molecule-fg-data/build_probe_set.py"
 ```
 
 That produces the full pipeline result.
@@ -392,6 +432,7 @@ This is the most important conceptual link:
 - `model_assignments.csv` = which cluster covers which model
 - `model_coverage_report.csv` = model coverage summary and gaps
 - `molecule_lineage.csv` = per-molecule join of all of the above: cid → SMILES → FGs → cluster(s) → model(s)
+- `model_probe_fingerprint.csv` = each model's errors on the fixed molecules of `probe_set.csv`, a description of the model in molecule space
 
 ## Notes for future use
 
