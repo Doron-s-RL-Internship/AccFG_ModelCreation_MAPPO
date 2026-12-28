@@ -21,14 +21,21 @@ Fingerprint
     in the table, so it works for models added later (rerun after stage 6)
   - --noise adds Gaussian measurement noise (in error units) to each value; 0 by default
   - only errors: no domain flags, clusters or coverage, which a real benchmark wouldn't give
+  - after the probe columns, two values the probes don't carry (or carry only roughly):
+      mean_error    the model's mean error over every train-side molecule (what a full
+                    benchmark gives; the mean of the probes alone is a noisy estimate of it)
+      compute_cost  per molecule, from model_specs.csv (also the model's processing time per
+                    molecule in the simulator); the error table has no cost at all
 
 Inputs (csv_outputs/):
   molecule_lineage.csv (or .parquet)      cid, status, pattern_index, primary_cluster, splits
   molecule_model_error_table.csv          cid, model_name, sampled_error   (streamed)
+  model_specs.csv                         model_name, compute_cost
 
 Outputs (csv_outputs/):
   probe_set.csv                    probe_id, cid, pattern_index, primary_cluster, smiles
-  model_probe_fingerprint.csv      model_name, then one column per probe_id (p000, p001, ...)
+  model_probe_fingerprint.csv      model_name, one column per probe_id (p000, p001, ...),
+                                   then mean_error and compute_cost
   probe_set_summary.csv            per model: mean error on the probes vs on every train
                                    molecule, and how many probes are in its domain (a check
                                    that the probes show where each model is good)
@@ -154,12 +161,28 @@ def stream_errors(path: Path, probe_cids: set[str], train_cids: set[str] | None,
     return probe, totals
 
 
+def model_costs(path: Path, models: list[str]) -> list[float]:
+    """compute_cost of every model, in `models` order."""
+    if not path.exists():
+        raise SystemExit(f'{path} not found (pass --model-specs)')
+    specs = pd.read_csv(path)
+    if 'compute_cost' not in specs.columns:
+        raise SystemExit(f'{path} has no compute_cost column')
+    cost = dict(zip(specs['model_name'].astype(str).str.strip(), pd.to_numeric(specs['compute_cost'], errors='coerce')))
+    missing = [m for m in models if pd.isna(cost.get(m))]
+    if missing:
+        raise SystemExit(f'no compute_cost in {path} for {missing}')
+    return [float(cost[m]) for m in models]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--lineage', default=None,
                    help='molecule_lineage.csv or .parquet (default: csv_outputs/molecule_lineage.parquet if it '
                         'exists, else .csv)')
     p.add_argument('--error-table', default=str(OUTPUT_DIR / 'molecule_model_error_table.csv'))
+    p.add_argument('--model-specs', default=str(OUTPUT_DIR / 'model_specs.csv'),
+                   help='model file with compute_cost per model (default: csv_outputs/model_specs.csv)')
     p.add_argument('--size', type=int, default=100, help='number of probe molecules (default 100)')
     p.add_argument('--seed', type=int, default=0)
     p.add_argument('--from-split', choices=SPLIT_CHOICES, default='both',
@@ -211,13 +234,16 @@ def main():
         values = values + np.random.default_rng([args.seed, 1]).normal(0.0, args.noise, values.shape)
     fingerprint = pd.DataFrame(values, columns=probes['probe_id'].tolist())
     fingerprint.insert(0, 'model_name', models)
+    mean_error = [totals[m][0] / totals[m][1] if totals.get(m, [0, 0])[1] else np.nan for m in models]
+    fingerprint['mean_error'] = mean_error
+    fingerprint['compute_cost'] = model_costs(Path(args.model_specs), models)
 
     in_domain = (probe_rows[probe_rows['domain_flag'] == 'in'].groupby('model_name').size()
                  .reindex(models, fill_value=0))
     summary = pd.DataFrame({
         'model_name': models,
         'probe_mean_error': values.mean(axis=1),
-        'train_mean_error': [totals[m][0] / totals[m][1] if totals.get(m, [0, 0])[1] else np.nan for m in models],
+        'train_mean_error': mean_error,
         'probes_in_domain': in_domain.to_numpy(),
         'probes': len(probes),
     })

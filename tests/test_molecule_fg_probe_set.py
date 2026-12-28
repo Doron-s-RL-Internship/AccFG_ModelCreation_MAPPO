@@ -40,6 +40,7 @@ def write_inputs(out: Path):
                         'domain_flag': 'in' if in_domain else 'out',
                         'sampled_error': 0.1 if in_domain else 0.9})
     pd.DataFrame(err).to_csv(out / 'molecule_model_error_table.csv', index=False)
+    pd.DataFrame({'model_name': MODELS, 'compute_cost': [0.2, 0.9]}).to_csv(out / 'model_specs.csv', index=False)
     return lineage
 
 
@@ -47,6 +48,7 @@ def run(out: Path, *extra):
     cmd = [sys.executable, str(MODULE_DIR / 'build_probe_set.py'),
            '--lineage', str(out / 'molecule_lineage.csv'),
            '--error-table', str(out / 'molecule_model_error_table.csv'),
+           '--model-specs', str(out / 'model_specs.csv'),
            '--probe-out', str(out / 'probe_set.csv'),
            '--fingerprint-out', str(out / 'model_probe_fingerprint.csv'),
            '--summary-out', str(out / 'probe_set_summary.csv'), '--chunksize', '7', *extra]
@@ -79,8 +81,12 @@ def test_probes_are_train_only_distinct_patterns_and_fingerprint_is_errors(tmp_p
     assert (merged['split_pattern'] == 'train').all() and (merged['split_cluster'] == 'train').all()
 
     assert fp['model_name'].tolist() == MODELS
-    assert list(fp.columns[1:]) == probes['probe_id'].tolist()
-    small = fp.set_index('model_name').loc['Small']
+    assert list(fp.columns[1:-2]) == probes['probe_id'].tolist()
+    assert list(fp.columns[-2:]) == ['mean_error', 'compute_cost']
+    assert fp['compute_cost'].tolist() == [0.2, 0.9]
+    # mean over train-side molecules only: Small is right (0.1) on cluster 0's 48 of 80
+    assert abs(fp.set_index('model_name').at['Small', 'mean_error'] - (48 * 0.1 + 32 * 0.9) / 80) < 1e-9
+    small = fp.set_index('model_name').loc['Small', probes['probe_id']]
     expected = [0.1 if c == 0 else 0.9 for c in probes['primary_cluster']]
     assert small.tolist() == expected
     assert summary.set_index('model_name').loc['Small', 'probes_in_domain'] == (probes['primary_cluster'] == 0).sum()

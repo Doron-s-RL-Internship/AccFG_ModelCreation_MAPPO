@@ -324,17 +324,19 @@ What it does:
 - inside a cluster, distinct FG patterns are drawn by molecule count (no two probes share a pattern, since one pattern's molecules have nearly the same errors), then one molecule per pattern; the same inputs and `--seed` give the same probes
 - the fingerprint is each model's `sampled_error` on every probe, for every model in the error table, so models added later get one by rerunning stages 6 and 7 (the probe set stays the same as long as the lineage table and `--seed` do)
 - `--noise` adds Gaussian measurement noise to each value (default 0); the fingerprint holds errors only, no domain flags or coverage
+- after the probe columns come two values the probes don't carry: `mean_error`, the model's mean error over every train-side molecule (the probes' own mean is only a rough estimate of it), and `compute_cost` from `model_specs.csv` (the error table has no cost; in the simulator it is also the time per molecule)
 - prints each model's mean error on the probes and on every train molecule, and how many probes are in its domain; warns when a model has fewer than `--min-in-domain` (default 3)
 
 Inputs:
 
 - `csv_outputs/molecule_lineage.parquet` or `.csv` (from `molecule_lineage.py`)
 - `csv_outputs/molecule_model_error_table.csv` (stage 6, streamed)
+- `csv_outputs/model_specs.csv` — `compute_cost` per model (`--model-specs`)
 
 Outputs:
 
 - `csv_outputs/probe_set.csv` — `probe_id` (`p000`, `p001`, ...), `cid`, `pattern_index`, `primary_cluster`, `smiles`
-- `csv_outputs/model_probe_fingerprint.csv` — `model_name`, then one column per `probe_id`
+- `csv_outputs/model_probe_fingerprint.csv` — `model_name`, one column per `probe_id`, then `mean_error` and `compute_cost`
 - `csv_outputs/probe_set_summary.csv` — per model: `probe_mean_error`, `train_mean_error`, `probes_in_domain`, `probes`
 
 ```bash
