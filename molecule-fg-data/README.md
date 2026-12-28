@@ -25,6 +25,7 @@ This is the location that the scripts are written to read from by default.
 - `molecule_lineage.py` — after stage 5: one row per molecule with its cid, SMILES, FGs, cluster(s) and model(s)
 - `error_distributions.py` — samples one ground-truth error per molecule per model
 - `plot_error_distributions.py` — plots every sampled error per model, coloured by FG cluster
+- `make_model_zoo.py` — writes `model_specs_zoo.csv`, a 41-model pool with held-out models for testing models added after training
 - `patterns.py` — shared utilities for pattern generation/counting
 - `bernoulli_mixture_clustering.py` — actual overlapping Bernoulli-mixture clustering logic
 - `csv_outputs/` — all generated CSV outputs live here
@@ -335,6 +336,27 @@ Important modeling note:
 - in this repo, the active full-mode vocabulary is therefore 534 functional-group features, not 504
 - those vocabulary entries are not a separate rule set for each model
 - `model_specs.csv` needs `model_name` and `target_coverage` (a fraction of clustered molecules); `min_fgs` / `max_fgs` may be present but are ignored, so any cluster may go to any model
+
+### Model zoo: `model_specs_zoo.csv` (testing models added after training)
+
+`make_model_zoo.py` writes `model_specs_zoo.csv`: **41 models**, one per model type in `model_specs_generic_sources.csv`. That is the 10 real models plus 31 more, each with a sourced parameter count.
+
+- `compute_cost` comes from the parameters, on the scale the real 10 use: `0.15 + 0.085 × (log10(parameters) − 2)` (Lookup 0.10). `compute_cost_total` uses all parameters and `compute_cost_active` (= `compute_cost`) the ones used per input; they differ only for Mixtral 8x7B and DeepSeek-V3. `time_penalty` = `compute_cost`.
+- The real 10 keep their accuracy and coverage. The other 31 have `avg_error_in` and `target_coverage` drawn at random (`--seed`, default 0), so accuracy doesn't follow cost.
+- `zoo_role` holds the models out by role:
+  - `train`: 25 models, the base 6 included.
+  - `interp`: 8 models inside the training ranges. These are the 4 real models outside the base 6, plus 4 drawn at random.
+  - `extrap`: 8 models. 3 cost more than every training model (Galactica 120B, GPT-3 175B, Llama 3.1 405B), and 5 drawn at random are more accurate than every training model (`avg_error_in` 0.15–0.25, against 0.35–0.80 in training).
+- `min_exclusive` (stage 5 reads it per model) is 3% for the 16 held-out models and 0 for the training models. Every new model therefore has molecules only it covers, and training models overlap freely. In total, 48% of molecules are private.
+
+The zoo is a **separate pipeline run**, because `pipeline.lsf` writes into this folder's `csv_outputs/`:
+
+1. Copy this folder, say to `molecule-fg-data-zoo/`, and set `PIPELINE` in its `pipeline.lsf` to the copy.
+2. Run `python3 make_model_zoo.py --out csv_outputs/model_specs.csv` in the copy.
+3. Keep `WORK`, `TARGET` and `SEED` the same as the 10-model run: stage 1 resumes from its outputs, so the molecules are the same.
+4. `bsub < pipeline.lsf`, then `error_distributions.py`, then `build_probe_set.py` (Stage 7). This gives `model_probe_fingerprint.csv` for all 41 models, with `mean_error` and `compute_cost` attached.
+
+With 41 coverage targets and 16 private shares, stage 5 may need more clusters than the 10-model run. If it exits 3, add larger values to `MAX_COMPONENTS_TRY`.
 
 ## Typical run order
 

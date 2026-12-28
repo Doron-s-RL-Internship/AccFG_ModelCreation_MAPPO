@@ -1,0 +1,42 @@
+model_name,target_coverage,avg_error_in,avg_error_out,compute_cost,compute_cost_total,compute_cost_active,time_penalty,n_params,n_params_active,base6,min_exclusive,zoo_role,source_model
+Ridge QSAR,0.20,0.8,,0.18,0.18,0.18,0.18,218,218,1,0,train,Ridge / MLR on RDKit 2D descriptors
+Random Forest QSAR 500,0.56,0.72,,0.53,0.53,0.53,0.53,3150000,3150000,0,0,train,"Random forest QSAR, 500 trees, ECFP4"
+Random Forest QSAR,0.35,0.6,,0.33,0.33,0.33,0.33,12700,12700,0,0.03,interp,"Random forest QSAR, 100 trees, max depth 6"
+Chemprop D-MPNN,0.45,0.35,,0.45,0.45,0.45,0.45,355201,355201,1,0,train,Chemprop D-MPNN (default hyperparameters)
+DimeNet++,0.15,0.3,,0.51,0.51,0.51,0.51,1885830,1885830,0,0.03,interp,DimeNet++
+ChemBERTa-2,0.70,0.4,,0.54,0.54,0.54,0.54,3425343,3425343,1,0,train,ChemBERTa-2 77M-MLM
+GROVER-large,0.45,0.3,,0.66,0.66,0.66,0.66,100000000,100000000,0,0.03,interp,GROVER-large
+GROVER-base,0.58,0.19,,0.63,0.63,0.63,0.63,48000000,48000000,0,0.03,extrap,GROVER-base
+MolT5-large,0.25,0.45,,0.74,0.74,0.74,0.74,783150080,783150080,1,0,train,MolT5-large
+MolT5-base,0.55,0.45,,0.69,0.69,0.69,0.69,247577856,247577856,0,0,train,MolT5-base
+MolT5-small,0.17,0.41,,0.65,0.65,0.65,0.65,76961152,76961152,0,0,train,MolT5-small
+LlaSMol-Mistral-7B,0.40,0.35,,0.82,0.82,0.82,0.82,7283675136,7283675136,0,0.03,interp,LlaSMol-Mistral-7B
+Mistral-7B,0.15,0.71,,0.82,0.82,0.82,0.82,7241732096,7241732096,0,0,train,Mistral 7B (base)
+Llama-3.1-70B,0.20,0.55,,0.9,0.9,0.9,0.9,70553706496,70553706496,1,0,train,Llama 3.1 70B
+Lookup,0.05,none,1.0,0.1,0.1,0.1,0.1,0,0,1,0,train,Lookup
+SchNet,0.59,0.59,,0.46,0.46,0.46,0.46,455809,455809,0,0,train,SchNet
+PaiNN,0.45,0.62,,0.47,0.47,0.47,0.47,588300,588300,0,0,train,PaiNN
+MACE-MP-0-small,0.17,0.39,,0.54,0.54,0.54,0.54,3847696,3847696,0,0,train,MACE-MP-0 small
+MACE-MP-0-medium,0.14,0.73,,0.55,0.55,0.55,0.55,4688656,4688656,0,0,train,MACE-MP-0 medium
+MACE-MP-0-large,0.27,0.6,,0.55,0.55,0.55,0.55,5725072,5725072,0,0.03,interp,MACE-MP-0 large
+AttentiveFP,0.28,0.49,,0.49,0.49,0.49,0.49,895601,895601,0,0,train,AttentiveFP
+Graphormer-base,0.42,0.44,,0.63,0.63,0.63,0.63,47100000,47100000,0,0,train,Graphormer-base
+Uni-Mol,0.38,0.19,,0.63,0.63,0.63,0.63,47331139,47331139,0,0.03,extrap,Uni-Mol (molecule)
+MoLFormer-XL,0.36,0.16,,0.63,0.63,0.63,0.63,46800000,46800000,0,0.03,extrap,MoLFormer-XL
+ChemGPT-1.2B,0.56,0.76,,0.75,0.75,0.75,0.75,1200000000,1200000000,0,0,train,ChemGPT-1.2B (largest)
+Galactica-125M,0.15,0.73,,0.67,0.67,0.67,0.67,125000000,125000000,0,0.03,interp,Galactica 125M
+Galactica-1.3B,0.46,0.7,,0.75,0.75,0.75,0.75,1300000000,1300000000,0,0,train,Galactica 1.3B
+Galactica-6.7B,0.41,0.63,,0.82,0.82,0.82,0.82,6700000000,6700000000,0,0,train,Galactica 6.7B
+Galactica-30B,0.51,0.5,,0.87,0.87,0.87,0.87,30000000000,30000000000,0,0.03,interp,Galactica 30B
+Galactica-120B,0.47,0.67,,0.92,0.92,0.92,0.92,120000000000,120000000000,0,0.03,extrap,Galactica 120B
+ChemLLM-7B,0.13,0.76,,0.82,0.82,0.82,0.82,7737708544,7737708544,0,0.03,interp,ChemLLM-7B
+ChemDFM-13B,0.21,0.71,,0.84,0.84,0.84,0.84,13015864320,13015864320,0,0,train,ChemDFM-13B
+Llama-3.1-8B,0.17,0.59,,0.82,0.82,0.82,0.82,8030261248,8030261248,0,0,train,Llama 3.1 8B
+Llama-3.1-405B,0.15,0.8,,0.97,0.97,0.97,0.97,405853388800,405853388800,0,0.03,extrap,Llama 3.1 405B
+Mixtral-8x7B,0.54,0.8,,0.84,0.89,0.84,0.84,46702792704,12879925248,0,0,train,Mixtral 8x7B
+DeepSeek-V3,0.34,0.49,,0.88,0.99,0.88,0.88,671000000000,37000000000,0,0,train,DeepSeek-V3
+GPT-3-175B,0.25,0.41,,0.94,0.94,0.94,0.94,175000000000,175000000000,0,0.03,extrap,GPT-3 175B
+XGBoost QSAR,0.27,0.24,,0.41,0.41,0.41,0.41,127000,127000,0,0.03,extrap,"XGBoost / LightGBM, 1000 trees, depth 6"
+PLS QSAR,0.2,0.71,,0.26,0.26,0.26,0.26,2049,2049,0,0,train,PLS on 2048-bit fingerprint
+SVR QSAR,0.37,0.48,,0.27,0.27,0.27,0.27,2501,2501,0,0,train,SVR (RBF kernel) on fingerprints
+Fingerprint MLP,0.15,0.23,,0.52,0.52,0.52,0.52,2050001,2050001,0,0.03,extrap,Fingerprint MLP 2048-1000-1
