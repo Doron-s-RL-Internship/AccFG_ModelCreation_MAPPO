@@ -25,7 +25,7 @@ This is the location that the scripts are written to read from by default.
 - `molecule_lineage.py` — after stage 5: one row per molecule with its cid, SMILES, FGs, cluster(s) and model(s)
 - `error_distributions.py` — samples one ground-truth error per molecule per model
 - `plot_error_distributions.py` — plots every sampled error per model, coloured by FG cluster
-- `build_probe_set.py` — picks a fixed probe set of molecules and writes every model's error fingerprint on it
+- `build_probe_set.py` — picks a fixed probe set of molecules and writes every model's fingerprint: its error per molecule type (FG cluster or functional group)
 - `patterns.py` — shared utilities for pattern generation/counting
 - `bernoulli_mixture_clustering.py` — actual overlapping Bernoulli-mixture clustering logic
 - `csv_outputs/` — all generated CSV outputs live here
@@ -311,21 +311,30 @@ Script:
 
 - `build_probe_set.py`
 
-Why: a routing agent that sees a model only through single numbers (`avg_error_in`, parameters,
-coverage) can't tell *which* molecules a model it has never trained with is good at. A model's
-fingerprint is its error on each molecule of a small fixed probe set, which is what benchmarking a
-new model on a reference set gives. It describes the model in molecule space, so the agent can
-route a new model by molecule.
+Why: a routing agent that sees a model only through single numbers (`avg_error_in`, parameters, coverage) can't tell *which* molecules a model it has never trained with is good at. A model's fingerprint gives its **error on each type of molecule**, measured on a small fixed probe set, which is what benchmarking a new model on a reference set and averaging per molecule type gives. It describes the model in molecule space, so the agent can route a new model by molecule: for a job, it looks up the values for the job's molecule types.
 
-What it does:
+Types (`--by`):
 
-- probes are clustered molecules on the train side of **both** held-out splits (`split_pattern` and `split_cluster`), so no probe is a test molecule (`--from-split`: `both` default, `pattern`, `cluster`, `none`)
-- `--size` probes (default 100) are spread over the primary clusters in proportion to their molecules (largest remainder); when `--size` is at least the number of clusters, every cluster gets at least one. At the default 3 % `MIN_EXCLUSIVE`, each model's own molecules get about 3 or more of 100 probes
-- inside a cluster, distinct FG patterns are drawn by molecule count (no two probes share a pattern, since one pattern's molecules have nearly the same errors), then one molecule per pattern; the same inputs and `--seed` give the same probes
-- the fingerprint is each model's `sampled_error` on every probe, for every model in the error table, so models added later get one by rerunning stages 6 and 7 (the probe set stays the same as long as the lineage table and `--seed` do)
-- `--noise` adds Gaussian measurement noise to each value (default 0); the fingerprint holds errors only, no domain flags or coverage
-- after the probe columns come two values the probes don't carry: `mean_error`, the model's mean error over every train-side molecule (the probes' own mean is only a rough estimate of it), and `compute_cost` from `model_specs.csv` (the error table has no cost; in the simulator it is also the time per molecule)
-- prints each model's mean error on the probes and on every train molecule, and how many probes are in its domain; warns when a model has fewer than `--min-in-domain` (default 3)
+- `cluster` (default): one value per primary FG cluster, column `cluster_<id>`. Stage 6 generates errors mostly per cluster (domain by cluster, cluster effect 0.6), so this is closest to the ground truth.
+- `fg`: one value per AccFG functional group, column `fg_<name>`, the mean over the probes that have the group (a probe counts in every group it has). Groups with fewer than `--min-fg-probes` (5) probes are left out. This matches the agent's FG features directly.
+- `molecule`: one value per probe molecule, columns `p000, p001, ...`, with no averaging.
+
+Probes:
+
+- are clustered molecules on the train side of **both** held-out splits (`split_pattern` and `split_cluster`), so no probe is a test molecule (`--from-split`: `both` default, `pattern`, `cluster`, `none`)
+- `cluster` and `fg`: `--per-type` (5) probes from every primary cluster, so every cluster's value is averaged over the same number. Distinct FG patterns come first, drawn by molecule count; when a cluster has fewer patterns, more molecules of the same patterns are added. `fg` then adds probes for every group that has at least `--min-fg-probes` train molecules but fewer probes, until it has that many
+- `molecule`: `--size` (100) probes spread over the clusters by molecule share, one per pattern
+- the same inputs and `--seed` give the same probes
+
+Values:
+
+- `--average-over probes` (default): the mean of the model's `sampled_error` over the type's probes. `--noise` adds Gaussian measurement noise to each probe's error first (default 0)
+- `--average-over all`: the mean over **every** train-side molecule of the type. This is the exact value, and a reference for how much the probe estimate loses
+- errors only (lower is better), no domain flags or coverage
+- after the type columns come `mean_error` (the model's mean over every train-side molecule) and `compute_cost` from `model_specs.csv` (the error table has no cost; in the simulator it is also the time per molecule)
+- models added later get a fingerprint by rerunning stages 6 and 7. The probe set stays the same as long as the lineage table and `--seed` do
+
+The script prints, per model, its mean error on the probes and on every train molecule, its in-domain probes and the number of types where it has the lowest value. It warns when a model has fewer than `--min-in-domain` (3) in-domain probes.
 
 Inputs:
 
@@ -335,13 +344,15 @@ Inputs:
 
 Outputs:
 
-- `csv_outputs/probe_set.csv` — `probe_id` (`p000`, `p001`, ...), `cid`, `pattern_index`, `primary_cluster`, `smiles`
-- `csv_outputs/model_probe_fingerprint.csv` — `model_name`, one column per `probe_id`, then `mean_error` and `compute_cost`
-- `csv_outputs/probe_set_summary.csv` — per model: `probe_mean_error`, `train_mean_error`, `probes_in_domain`, `probes`
+- `csv_outputs/probe_set.csv` — `probe_id`, `cid`, `pattern_index`, `primary_cluster`, `fgs`, `smiles`
+- `csv_outputs/model_probe_fingerprint.csv` — `model_name`, one column per type, then `mean_error` and `compute_cost`
+- `csv_outputs/fingerprint_types.csv` — what each column is: `column`, `kind`, `type` (cluster id or FG name), `probes`, `train_molecules`
+- `csv_outputs/probe_set_summary.csv` — per model: `probe_mean_error`, `train_mean_error`, `probes_in_domain`, `probes`, `types_where_best`, `types`
 
 ```bash
-python3 "molecule-fg-data/build_probe_set.py"                      # 100 probes, seed 0
-python3 "molecule-fg-data/build_probe_set.py" --size 200 --seed 1
+python3 "molecule-fg-data/build_probe_set.py"                          # per cluster, 5 probes each
+python3 "molecule-fg-data/build_probe_set.py" --by fg                  # per functional group
+python3 "molecule-fg-data/build_probe_set.py" --average-over all       # exact per-cluster means
 ```
 
 ## The model rule file
@@ -434,7 +445,7 @@ This is the most important conceptual link:
 - `model_assignments.csv` = which cluster covers which model
 - `model_coverage_report.csv` = model coverage summary and gaps
 - `molecule_lineage.csv` = per-molecule join of all of the above: cid → SMILES → FGs → cluster(s) → model(s)
-- `model_probe_fingerprint.csv` = each model's errors on the fixed molecules of `probe_set.csv`, a description of the model in molecule space
+- `model_probe_fingerprint.csv` = each model's error per molecule type (FG cluster or functional group), measured on `probe_set.csv`, plus its mean error and compute cost
 
 ## Notes for future use
 
